@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>网约车车队分润模型计算器 v1.9</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --border: #2d3a4f;
+      --text: #e7ecf3;
+      --muted: #8b9cb3;
+      --accent: #3b82f6;
+      --mine: #34d399;
+      --other: #f472b6;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    header {
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, #1a2332 0%, #0f1419 100%);
+    }
+    header h1 { margin: 0 0 0.25rem; font-size: 1.35rem; font-weight: 600; }
+    header p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+    .version-badge {
+      display: inline-block;
+      margin-left: 0.5rem;
+      padding: 0.1rem 0.5rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 999px;
+      vertical-align: middle;
+    }
+    main { max-width: 1600px; margin: 0 auto; padding: 1rem 1.5rem 2rem; }
+    .grid { display: grid; gap: 1rem; }
+    .grid-2 { grid-template-columns: 1fr 1fr; }
+    @media (max-width: 1100px) { .grid-2 { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.15rem;
+    }
+    .panel h2 {
+      margin: 0 0 0.75rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .panel h2 .tag {
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      background: #2d3a4f;
+      color: var(--muted);
+    }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.2rem; }
+    input[type="number"], input[type="text"], select {
+      width: 100%;
+      padding: 0.4rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #0f1419;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .field { margin-bottom: 0.65rem; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .fn-block {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem;
+      margin-bottom: 0.65rem;
+      background: rgba(15, 20, 25, 0.5);
+    }
+    .fn-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+    .fn-head strong { font-size: 0.85rem; }
+    .fn-head code { color: var(--warn); font-size: 0.8rem; }
+    .toggle { display: flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; color: var(--muted); cursor: pointer; }
+    .toggle input { width: auto; }
+    .params { display: none; }
+    .params.open { display: block; }
+    .formula-box {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: #0f1419;
+      border-radius: 6px;
+      padding: 0.6rem 0.75rem;
+      margin-top: 0.5rem;
+      font-family: Consolas, monospace;
+      line-height: 1.65;
+    }
+    .formula-box b { color: var(--text); }
+    .results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
+    @media (max-width: 700px) { .results { grid-template-columns: 1fr; } }
+    .stat {
+      text-align: center;
+      padding: 0.85rem;
+      border-radius: 8px;
+      background: #0f1419;
+      border: 1px solid var(--border);
+    }
+    .stat .label { font-size: 0.75rem; color: var(--muted); }
+    .stat .value { font-size: 1.25rem; font-weight: 700; margin-top: 0.2rem; }
+    .stat.mine .value { color: var(--mine); }
+    .stat.other .value { color: var(--other); }
+    .stat.ratio .value { color: var(--warn); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; align-items: center; }
+    button {
+      padding: 0.45rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.82rem;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { border-color: var(--danger); color: var(--danger); }
+    .scenario-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.75rem; align-items: center; }
+    .scenario-tabs button { padding: 0.35rem 0.7rem; cursor: pointer; }
+    .scenario-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th, td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-weight: 500; }
+    .compare-table { overflow-x: auto; max-height: 280px; overflow-y: auto; }
+    .chart-wrap { position: relative; height: 280px; }
+    .hint { font-size: 0.72rem; color: var(--muted); margin-top: 0.25rem; }
+    .better { color: var(--mine); font-weight: 600; }
+    input[type="color"] { width: 2.5rem; height: 1.8rem; padding: 0; border: none; background: transparent; cursor: pointer; }
+    .scenario-name-input { flex: 1; min-width: 0; }
+    .scenario-name-row { display: flex; gap: 0.4rem; align-items: center; }
+    .scenario-name-row button { flex-shrink: 0; padding: 0.4rem 0.65rem; }
+    .scenario-tabs button.tab-renaming { padding: 0.2rem 0.35rem; }
+    .scenario-tabs button.tab-renaming input {
+      width: 8rem;
+      padding: 0.2rem 0.4rem;
+      font-size: 0.82rem;
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      background: #0f1419;
+      color: var(--text);
+    }
+    details.help {
+      margin-bottom: 1rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+    }
+    details.help summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+    details.help ul { margin: 0.5rem 0 0; padding-left: 1.25rem; color: var(--muted); font-size: 0.82rem; }
+    .best-banner {
+      padding: 0.5rem 0.75rem;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 8px;
+      color: var(--mine);
+      font-size: 0.85rem;
+      margin-bottom: 0.75rem;
+    }
+    .sens-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin-bottom: 0.75rem; }
+    .sens-row .field { margin: 0; flex: 1; min-width: 120px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>网约车车队分润模型 · 运营方决策工具 <span class="version-badge">v1.9</span></h1>
+    <p>多变量 · 可配置爬坡/优化函数 · 多方案对比 · 纯本地运行，数据不上传</p>
+  </header>
+  <main>
+    <details class="help">
+      <summary>使用说明</summary>
+      <ul>
+        <li><b>我方</b> = 车队运营方；<b>对方</b> = 车队研发方。双方成本共担（各承担 ΣJ 的 50%）。</li>
+        <li>基础变量 A–E 控制规模、基线成本/营收、固定投入与对方 GMV 抽成基线 F（即 E）。</li>
+        <li><b>投放模型</b>：O(t) 为累计投放比例；当月新增 = A×ΔO(t)。每车运营固定 <b>I=60</b> 月，晚投放晚结束；车队总运营时长 = 末批投放月 + I − 1（约 60–120 月）。</li>
+        <li>函数 O/P/Q/R 为相对基线的系数；R 为 0–100 技术指标分；S(R) 叠加在 E 上形成有效抽成（可为负表示奖励）。</li>
+        <li>逐月计算后汇总：ΣL = Σ[GMV(t)×(E+S(R(t)))] − ΣJ/2，ΣN = ΣK − ΣL。</li>
+        <li>添加多个方案、调整参数后对比表格与图表；<b>ΣN 最高</b>的方案对我方最有利。</li>
+        <li>支持重命名方案：工具栏按钮、方案名称输入框（Enter/失焦）、双击方案标签。</li>
+        <li>支持导出/导入 JSON 保存方案组合。</li>
+        <li><b>导出计算数据 CSV</b>：含基础变量、函数配置、计算过程、汇总结果、逐月明细及多方案对比（UTF-8，Excel 可直接打开）。</li>
+      </ul>
+    </details>
+
+    <div class="toolbar">
+      <button type="button" class="primary" id="btnRecalc">重新计算</button>
+      <button type="button" id="btnAddScenario">+ 添加对比方案</button>
+      <button type="button" id="btnDupScenario">复制当前方案</button>
+      <button type="button" id="btnRenameScenario">重命名方案</button>
+      <button type="button" id="btnDelScenario" class="danger">删除当前方案</button>
+      <button type="button" id="btnExport">导出 JSON</button>
+      <button type="button" id="btnExportCsv">导出计算数据 CSV</button>
+      <button type="button" id="btnImport">导入 JSON</button>
+      <input type="file" id="fileImport" accept=".json" hidden />
+      <button type="button" id="btnReset">恢复默认</button>
+      <span class="hint" id="recalcStatus"></span>
+    </div>
+
+    <div class="scenario-tabs" id="scenarioTabs"></div>
+    <div class="best-banner" id="bestBanner" hidden></div>
+
+    <div class="grid grid-2">
+      <div>
+        <div class="panel">
+          <h2>基础变量 <span class="tag">A–E · I</span></h2>
+          <div class="field-row">
+            <div class="field">
+              <label title="车队规模上限，O(t) 系数 × A = 当月车队数">A — 车队总数量（辆）</label>
+              <input type="number" id="varA" min="0" max="1000000000" step="1" />
+            </div>
+            <div class="field">
+              <label title="Q(t) 系数 × B = 当月单车日运营成本">B — 单车单日运营成本基线（元）</label>
+              <input type="number" id="varB" min="0" max="1000000000" step="1" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label title="P(t) 系数 × C = 当月单车日营收">C — 单车单日营收基线（元）</label>
+              <input type="number" id="varC" min="0" max="1000000000" step="1" />
+            </div>
+            <div class="field">
+              <label title="研发 + 硬件一次性固定投入">D — 固定成本：研发+硬件（元）</label>
+              <input type="number" id="varD" min="0" max="1000000000" step="1000" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label title="对方 GMV 抽成基线 F，与 S(R) 叠加">E (F) — 对方 GMV 抽成比例（0–1）</label>
+              <input type="number" id="varE" min="0" max="1" step="0.001" />
+              <input type="range" id="varE_slider" min="0" max="1" step="0.001" />
+            </div>
+            <div class="field">
+              <label title="每台车从投入运营起固定运营 I 个月，与车队总时长无关">I — 单车运营生命周期（月）</label>
+              <input type="number" id="varI" min="1" max="360" step="1" />
+              <p class="hint">默认 60 月（360×5 天/月口径）。车队 GMV 累加至末批车退役，非仅前 I 月。</p>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>每月运营天数</label>
+              <input type="number" id="daysPerMonth" min="1" max="31" step="1" />
+            </div>
+            <div class="field">
+              <label>方案名称</label>
+              <div class="scenario-name-row">
+                <input type="text" class="scenario-name-input" id="scenarioName" maxlength="64" placeholder="输入方案名称" />
+                <button type="button" id="btnApplyRename" title="应用重命名">确定</button>
+              </div>
+              <p class="hint">Enter、失焦或点「确定」保存；双击上方方案标签也可重命名</p>
+            </div>
+          </div>
+          <div class="field">
+            <label>方案颜色（对比图）</label>
+            <input type="color" id="scenarioColor" />
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:1rem">
+          <h2>时间函数 <span class="tag">O · P · Q · R · S</span></h2>
+          <div id="functionBlocks"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel">
+          <h2>模型输出 <span class="tag">当前方案</span></h2>
+          <div class="results">
+            <div class="stat other">
+              <div class="label">ΣL 对方收入（元）</div>
+              <div class="value" id="outOther">—</div>
+            </div>
+            <div class="stat mine">
+              <div class="label">ΣN 我方收入（元）</div>
+              <div class="value" id="outMine">—</div>
+            </div>
+            <div class="stat ratio">
+              <div class="label">对方收入 / ΣGMV</div>
+              <div class="value" id="outRatio">—</div>
+            </div>
+          </div>
+          <div class="results">
+            <div class="stat">
+              <div class="label">ΣGMV 总营收</div>
+              <div class="value" id="outGMV" style="font-size:1rem">—</div>
+            </div>
+            <div class="stat">
+              <div class="label">ΣJ 总成本</div>
+              <div class="value" id="outCost" style="font-size:1rem">—</div>
+            </div>
+            <div class="stat">
+              <div class="label">ΣK 总毛利</div>
+              <div class="value" id="outGross" style="font-size:1rem">—</div>
+            </div>
+          </div>
+          <div class="results">
+            <div class="stat mine">
+              <div class="label">我方收入 / ΣGMV</div>
+              <div class="value" id="outMineRatio" style="font-size:1rem">—</div>
+            </div>
+            <div class="stat">
+              <div class="label">我方 ROI（ΣN / D）</div>
+              <div class="value" id="outROI" style="font-size:1rem">—</div>
+            </div>
+            <div class="stat">
+              <div class="label">末批投放 / 车队总运营</div>
+              <div class="value" id="outHorizon" style="font-size:0.9rem">—</div>
+            </div>
+          </div>
+          <div class="formula-box">
+            <b>投放与周期（逐月 cohort）：</b><br>
+            累计投放 O(t)∈[0,1]　|　当月新增投放 = A×max(O(t)−O(t−1),0)　|　单车运营 I 月<br>
+            在运车队<sub>t</sub> = Σ<sub>投放月 s≤t</sub> 新增<sub>s</sub>（且 t ≤ s+I−1）　|　总运营月 T<sub>end</sub> = 末批投放月 + I − 1<br>
+            日营收<sub>t</sub> = C×P(t)　|　日成本<sub>t</sub> = B×Q(t)　|　GMV<sub>t</sub> = 日营收 × 天数 × 在运车队<sub>t</sub><br>
+            对方月入<sub>t</sub> = GMV<sub>t</sub>×(E+S(R(t))) − 变动成本<sub>t</sub>/2<br>
+            <b>ΣGMV</b> = Σ<sub>t=1…T<sub>end</sub></sub> GMV<sub>t</sub>　|　<b>ΣN</b> = ΣK − ΣL（成本共担同 v1.2）
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:1rem">
+          <h2>逐月 GMV / 成本 / 收入</h2>
+          <div class="chart-wrap"><canvas id="chartMonthly"></canvas></div>
+        </div>
+
+        <div class="panel" style="margin-top:1rem">
+          <h2>爬坡函数预览</h2>
+          <div class="chart-wrap"><canvas id="chartFuncs"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:1rem">
+      <h2>多方案对比 <span class="tag">哪个对我更有利</span></h2>
+      <div class="compare-table">
+        <table>
+          <thead>
+            <tr>
+              <th>显示</th>
+              <th>方案</th>
+              <th>ΣGMV</th>
+              <th>总成本</th>
+              <th>总毛利</th>
+              <th>对方收入</th>
+              <th>我方收入</th>
+              <th>对方收入 / ΣGMV</th>
+              <th>末批投放</th>
+              <th>总运营月</th>
+              <th>我方/GMV</th>
+              <th>vs 当前</th>
+            </tr>
+          </thead>
+          <tbody id="compareBody"></tbody>
+        </table>
+      </div>
+      <div class="grid grid-2" style="margin-top:1rem">
+        <div class="chart-wrap" style="height:320px"><canvas id="chartCompare"></canvas></div>
+        <div class="chart-wrap" style="height:320px"><canvas id="chartCumulative"></canvas></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:1rem">
+      <h2>敏感性分析 <span class="tag">按月份 t</span></h2>
+      <p class="hint" style="margin-top:0">横轴为月份 t；分母为「累计GMV−固定成本D」（Σ月GMV−D），对比对方累计收入占比与 15% 基准。</p>
+      <div class="sens-row">
+        <div class="field">
+          <label>起始月 t</label>
+          <input type="number" id="sensMin" min="1" step="1" />
+        </div>
+        <div class="field">
+          <label>结束月 t</label>
+          <input type="number" id="sensMax" min="1" step="1" />
+        </div>
+        <div class="field">
+          <label>步数</label>
+          <input type="number" id="sensSteps" min="5" max="200" value="30" />
+        </div>
+        <button type="button" id="btnSensRun">运行分析</button>
+      </div>
+      <div class="chart-wrap" style="height:300px"><canvas id="chartSens"></canvas></div>
+    </div>
+
+    <div class="panel" style="margin-top:1rem">
+      <h2>月度明细（当前方案）</h2>
+      <div class="compare-table">
+        <table>
+          <thead>
+            <tr>
+              <th>月 t</th>
+              <th>O(t)累计</th>
+              <th>新增投放</th>
+              <th>在运车队</th>
+              <th>P(t)</th>
+              <th>Q(t)</th>
+              <th>R(t)</th>
+              <th>S(R)</th>
+              <th>E+S</th>
+              <th>GMV</th>
+              <th>变动成本</th>
+              <th>对方月入</th>
+              <th>我方月入</th>
+            </tr>
+          </thead>
+          <tbody id="detailBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+(function () {
+  const APP_VERSION = "1.9";
+  const MAX = 1e9;
+  const DEBOUNCE_MS = 300;
+  const MAX_DEPLOY_SCAN = 200;
+  let debounceTimer = null;
+  let inlineRenameId = null;
+
+  const FN_TYPES = [
+    { id: "disabled", name: "不启用（O/P/Q→1，R→100，S→0）" },
+    { id: "constant", name: "常数" },
+    { id: "linear", name: "线性" },
+    { id: "exponential", name: "指数饱和 a·(1−e^(−kt))" },
+    { id: "exponential_decay", name: "指数衰减 a·e^(−kt)+b" },
+    { id: "logistic", name: "Logistic S 曲线" },
+    { id: "power", name: "幂函数 (t/T)^n" },
+    { id: "asymptote", name: "渐近线 L·t/(k+t)" },
+    { id: "piecewise", name: "分段线性（点列表）" },
+    { id: "step", name: "阶梯函数" },
+    { id: "custom", name: "自定义表达式（JS）" },
+  ];
+
+  const S_TYPES = [
+    { id: "disabled", name: "不启用（→0）" },
+    { id: "constant", name: "常数" },
+    { id: "linear", name: "线性 a·R + b" },
+    { id: "threshold", name: "阈值奖惩（单阈值）" },
+    { id: "step", name: "阶梯（R 为横轴）" },
+    { id: "piecewise", name: "分段线性（R 为横轴）" },
+    { id: "logistic", name: "Logistic（以 R 为输入）" },
+    { id: "custom", name: "自定义表达式（JS，变量 R）" },
+  ];
+
+  const FN_DEFS = [
+    { key: "O", symbol: "O(t)", label: "累计车辆投放比例 O(t)（0→1）", role: "multiplier",
+      defaultType: "logistic", defaultParams: { L: 1, k: 0.3, t0: 12, note: "当月新增投放 = A×max(O(t)−O(t−1),0)" } },
+    { key: "P", symbol: "P(t)", label: "当月单车单日营收爬坡系数", role: "multiplier",
+      defaultType: "linear", defaultParams: { y0: 0.6, y1: 1 } },
+    { key: "Q", symbol: "Q(t)", label: "当月单车单日运营成本系数", role: "multiplier",
+      defaultType: "linear", defaultParams: { y0: 1, y1: 0.85, note: "<1 表示成本优化" } },
+    { key: "R", symbol: "R(t)", label: "当月技术指标（0–100 分）", role: "indicator",
+      defaultType: "logistic", defaultParams: { L: 100, k: 0.15, t0: 24, note: "满分 100，t≈24 月约达 80 分" } },
+    { key: "S", symbol: "S(R)", label: "技术指标奖励/惩罚抽成", role: "commission",
+      defaultType: "step", defaultParams: { points: "0,0.02;70,0;90,-0.01", note: "R<70 惩罚+2%；70–90 无；R≥90 奖励−1%" } },
+  ];
+
+  function defaultFnConfig(def) {
+    return { enabled: true, type: def.defaultType, params: { ...def.defaultParams } };
+  }
+
+  function defaultScenario(name, color) {
+    return {
+      id: crypto.randomUUID(),
+      name: name || "基准方案",
+      color: color || "#3b82f6",
+      vars: { A: 5000, B: 150, C: 280, D: 50000000, E: 0.08, I: 60 },
+      daysPerMonth: 30,
+      functions: Object.fromEntries(FN_DEFS.map(d => [d.key, defaultFnConfig(d)])),
+    };
+  }
+
+  function defaultScenarios() {
+    const base = defaultScenario("基准方案", "#3b82f6");
+    const aggressive = defaultScenario("激进扩张", "#10b981");
+    aggressive.vars.E = 0.12;
+    aggressive.functions.O.params = { L: 1, k: 0.5, t0: 8 };
+    aggressive.functions.P.params = { y0: 0.5, y1: 1.05 };
+    return [base, aggressive];
+  }
+
+  let scenarios = defaultScenarios();
+  let activeId = scenarios[0].id;
+  let chartMonthly, chartFuncs, chartCompare, chartCumulative, chartSens;
+
+  function getActive() {
+    return scenarios.find(s => s.id === activeId) || scenarios[0];
+  }
+
+  function formatMoney(n) {
+    if (!Number.isFinite(n)) return "—";
+    const abs = Math.abs(n);
+    if (abs >= 1e8) return (n / 1e8).toFixed(2) + " 亿";
+    if (abs >= 1e4) return (n / 1e4).toFixed(2) + " 万";
+    return n.toLocaleString("zh-CN", { maximumFractionDigits: 0 });
+  }
+
+  function formatPct(n) {
+    if (!Number.isFinite(n)) return "—";
+    return (n * 100).toFixed(2) + "%";
+  }
+
+  function clampCommission(rate) {
+    return Math.min(1, Math.max(0, rate));
+  }
+
+  function parsePoints(str) {
+    if (!str || !str.trim()) return [[0, 0], [60, 1]];
+    return str.split(/[;\n]+/).map(s => {
+      const [x, y] = s.trim().split(/[,，\s]+/).map(Number);
+      return [x, y];
+    }).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]))
+      .sort((a, b) => a[0] - b[0]);
+  }
+
+  function evalCustom(expr, vars) {
+    try {
+      const keys = Object.keys(vars);
+      const fn = new Function(...keys, `"use strict"; return (${expr});`);
+      const v = fn(...keys.map(k => vars[k]));
+      return Number.isFinite(v) ? v : NaN;
+    } catch {
+      return NaN;
+    }
+  }
+
+  function evalFn(type, params, t, T, role, vars) {
+    if (type === "disabled") {
+      if (role === "indicator") return 100;
+      return 1;
+    }
+    const p = params || {};
+    if (type === "custom") {
+      const v = evalCustom(p.expr || "1", { t, T, ...vars });
+      return Number.isFinite(v) ? v : (role === "indicator" ? 100 : 1);
+    }
+    switch (type) {
+      case "constant": return Number(p.value) ?? (role === "indicator" ? 100 : 1);
+      case "linear": {
+        const y0 = Number(p.y0) ?? 0;
+        const y1 = Number(p.y1) ?? 1;
+        return y0 + (y1 - y0) * (t / T);
+      }
+      case "exponential": {
+        const L = Number(p.L) ?? 1;
+        const k = Number(p.k) ?? 0.1;
+        return L * (1 - Math.exp(-k * t));
+      }
+      case "exponential_decay": {
+        const a = Number(p.a) ?? 0.15;
+        const k = Number(p.k) ?? 0.03;
+        const b = Number(p.b) ?? 0.85;
+        return a * Math.exp(-k * t) + b;
+      }
+      case "logistic": {
+        const L = Number(p.L) ?? 1;
+        const k = Number(p.k) ?? 0.1;
+        const t0 = Number(p.t0) ?? T / 2;
+        return L / (1 + Math.exp(-k * (t - t0)));
+      }
+      case "power": {
+        const n = Number(p.n) ?? 1;
+        return Math.pow(Math.min(1, t / T), n);
+      }
+      case "asymptote": {
+        const L = Number(p.L) ?? 1;
+        const k = Number(p.k) ?? 6;
+        return L * t / (k + t);
+      }
+      case "piecewise": {
+        const pts = parsePoints(p.points || "0,0;12,0.2;24,0.6;36,1;60,1");
+        if (t <= pts[0][0]) return pts[0][1];
+        for (let i = 1; i < pts.length; i++) {
+          if (t <= pts[i][0]) {
+            const [x0, y0] = pts[i - 1];
+            const [x1, y1] = pts[i];
+            return y0 + ((t - x0) / (x1 - x0 || 1)) * (y1 - y0);
+          }
+        }
+        return pts[pts.length - 1][1];
+      }
+      case "step": {
+        const pts = parsePoints(p.points || "0,0.5;24,0.8;48,1");
+        let v = pts[0][1];
+        for (const [x, y] of pts) if (t >= x) v = y;
+        return v;
+      }
+      default:
+        return role === "indicator" ? 100 : 1;
+    }
+  }
+
+  function evalS(type, params, Rval) {
+    if (type === "disabled") return 0;
+    const p = params || {};
+    if (type === "custom") {
+      const v = evalCustom(p.expr || "0", { R: Rval });
+      return Number.isFinite(v) ? v : 0;
+    }
+    switch (type) {
+      case "constant": return Number(p.value) ?? 0;
+      case "linear": return (Number(p.a) ?? 0) * Rval + (Number(p.b) ?? 0);
+      case "threshold": {
+        const th = Number(p.threshold) ?? 80;
+        return Rval >= th ? (Number(p.bonus) ?? -0.01) : (Number(p.penalty) ?? 0.02);
+      }
+      case "step":
+      case "piecewise": {
+        const pts = parsePoints(p.points || "0,0.02;70,0;90,-0.01");
+        const x = Rval;
+        if (type === "step") {
+          let v = pts[0][1];
+          for (const [px, py] of pts) if (x >= px) v = py;
+          return v;
+        }
+        if (x <= pts[0][0]) return pts[0][1];
+        for (let i = 1; i < pts.length; i++) {
+          if (x <= pts[i][0]) {
+            const [x0, y0] = pts[i - 1];
+            const [x1, y1] = pts[i];
+            return y0 + ((x - x0) / (x1 - x0 || 1)) * (y1 - y0);
+          }
+        }
+        return pts[pts.length - 1][1];
+      }
+      case "logistic": {
+        const L = Number(p.L) ?? 0.05;
+        const k = Number(p.k) ?? 0.1;
+        const t0 = Number(p.t0) ?? 75;
+        return L / (1 + Math.exp(-k * (Rval - t0))) - L / 2;
+      }
+      default: return 0;
+    }
+  }
+
+  function evalOCumulative(sc, t, baseVars, I) {
+    const fns = sc.functions;
+    const raw = fns.O.enabled
+      ? evalFn(fns.O.type, fns.O.params, t, I, "multiplier", baseVars)
+      : 1;
+    return Math.max(0, Math.min(1, raw));
+  }
+
+  function buildDeploymentPlan(sc) {
+    const { A, I } = sc.vars;
+    const baseVars = sc.vars;
+    const deploy = {};
+    let O_prev = 0;
+    let deployEnd = 0;
+
+    for (let t = 1; t <= MAX_DEPLOY_SCAN; t++) {
+      const cum = Math.max(O_prev, evalOCumulative(sc, t, baseVars, I));
+      const delta = A * Math.max(0, cum - O_prev);
+      deploy[t] = delta;
+      if (delta > 1e-6) deployEnd = t;
+      O_prev = cum;
+      if (O_prev >= 1 - 1e-9 && t > deployEnd) break;
+    }
+
+    if (deployEnd === 0) {
+      deploy[1] = A;
+      deployEnd = 1;
+    }
+
+    const T_end = deployEnd + I - 1;
+    return { deploy, deployEnd, T_end };
+  }
+
+  function activeFleetAt(deploy, deployEnd, I, monthT) {
+    let fleet = 0;
+    for (let s = 1; s <= deployEnd; s++) {
+      if (monthT >= s && monthT <= s + I - 1) fleet += deploy[s] || 0;
+    }
+    return fleet;
+  }
+
+  function computeScenario(sc) {
+    const { A, B, C, D, E, I } = sc.vars;
+    const days = sc.daysPerMonth;
+    const fns = sc.functions;
+    const baseVars = { A, B, C, D, E, I };
+    const { deploy, deployEnd, T_end } = buildDeploymentPlan(sc);
+    const months = [];
+    let sumGMV = 0, sumVarCost = 0;
+    let O_prev = 0;
+
+    for (let t = 1; t <= T_end; t++) {
+      const Ot = Math.max(O_prev, evalOCumulative(sc, t, baseVars, I));
+      const deployMonth = t <= deployEnd ? (deploy[t] || 0) : 0;
+      O_prev = Ot;
+
+      const Pt = fns.P.enabled ? evalFn(fns.P.type, fns.P.params, t, I, "multiplier", baseVars) : 1;
+      const Qt = fns.Q.enabled ? evalFn(fns.Q.type, fns.Q.params, t, I, "multiplier", baseVars) : 1;
+      const Rt = fns.R.enabled ? evalFn(fns.R.type, fns.R.params, t, I, "indicator", baseVars) : 100;
+      const St = fns.S.enabled ? evalS(fns.S.type, fns.S.params, Rt) : 0;
+      const effRate = clampCommission(E + St);
+
+      const fleet = activeFleetAt(deploy, deployEnd, I, t);
+      const dailyRev = Math.max(0, C * Pt);
+      const dailyCost = Math.max(0, B * Qt);
+      const gmv = dailyRev * days * fleet;
+      const varCost = dailyCost * days * fleet;
+      const otherMonth = gmv * effRate - varCost / 2;
+      const grossMonth = gmv - varCost;
+      const mineMonth = grossMonth - otherMonth;
+
+      sumGMV += gmv;
+      sumVarCost += varCost;
+      months.push({
+        t, Ot, deployMonth, Pt, Qt, Rt, St, effRate, fleet,
+        dailyRev, dailyCost, gmv, varCost, grossMonth, otherMonth, mineMonth,
+      });
+    }
+
+    const sumJ = sumVarCost + D;
+    const sumK = sumGMV - sumJ;
+    const sumL = months.reduce((s, m) => s + m.otherMonth, 0) - D / 2;
+    const sumN = sumK - sumL;
+    const otherRatio = sumGMV > 0 ? sumL / sumGMV : 0;
+    const mineRatio = sumGMV > 0 ? sumN / sumGMV : 0;
+    const roi = D > 0 ? sumN / D : NaN;
+
+    let cumOther = 0, cumMine = 0;
+    months.forEach(m => {
+      cumOther += m.otherMonth;
+      cumMine += m.mineMonth;
+      m.cumOther = cumOther - D / 2;
+      m.cumMine = cumMine - D / 2;
+    });
+
+    return {
+      sumGMV, sumJ, sumK, sumL, sumN, otherRatio, mineRatio, roi,
+      months, deployEnd, T_end, vehicleLife: I,
+    };
+  }
+
+  function field(name, label, val, fnKey, inputType = "number") {
+    return `<div class="field"><label>${label}</label>
+      <input type="${inputType}" data-fn="${fnKey}" data-param="${name}" value="${val ?? ""}" /></div>`;
+  }
+
+  function paramFieldsHtml(def, cfg) {
+    const type = cfg.type;
+    const p = cfg.params;
+    if (def.key === "S") {
+      let html = `<select data-fn="${def.key}" data-field="type" class="fn-type-select">`;
+      S_TYPES.forEach(ft => { html += `<option value="${ft.id}" ${type === ft.id ? "selected" : ""}>${ft.name}</option>`; });
+      html += `</select><div class="fn-param-fields">`;
+      if (type === "constant") html += field("value", "常数值", p.value ?? 0, def.key);
+      else if (type === "linear") html += field("a", "系数 a", p.a ?? 0, def.key) + field("b", "截距 b", p.b ?? 0, def.key);
+      else if (type === "threshold") {
+        html += field("threshold", "达标阈值 R", p.threshold ?? 80, def.key)
+          + field("bonus", "达标奖励（负=减抽成）", p.bonus ?? -0.01, def.key)
+          + field("penalty", "未达标惩罚", p.penalty ?? 0.02, def.key);
+      } else if (type === "step" || type === "piecewise") {
+        html += field("points", "点列表 R,y（分号分隔）", p.points || "0,0.02;70,0;90,-0.01", def.key, "text");
+      } else if (type === "logistic") {
+        html += field("L", "幅度 L", p.L ?? 0.05, def.key) + field("k", "陡度 k", p.k ?? 0.1, def.key) + field("t0", "中心 R₀", p.t0 ?? 75, def.key);
+      } else if (type === "custom") {
+        html += field("expr", "表达式（变量 R）", p.expr || "R >= 90 ? -0.01 : (R >= 70 ? 0 : 0.02)", def.key, "text");
+      }
+      html += `</div>`;
+      return html;
+    }
+
+    let html = `<select data-fn="${def.key}" data-field="type" class="fn-type-select">`;
+    FN_TYPES.forEach(ft => { html += `<option value="${ft.id}" ${type === ft.id ? "selected" : ""}>${ft.name}</option>`; });
+    html += `</select><div class="fn-param-fields">`;
+    if (type === "constant") html += field("value", "常数值", p.value ?? 1, def.key);
+    else if (type === "linear") html += field("y0", "起点 y(0)", p.y0 ?? 0, def.key) + field("y1", "终点 y(T)", p.y1 ?? 1, def.key);
+    else if (type === "exponential") html += field("L", "上限 L", p.L ?? 1, def.key) + field("k", "速率 k", p.k ?? 0.1, def.key);
+    else if (type === "exponential_decay") html += field("a", "衰减幅度 a", p.a ?? 0.15, def.key) + field("k", "速率 k", p.k ?? 0.03, def.key) + field("b", "渐近值 b", p.b ?? 0.85, def.key);
+    else if (type === "logistic") html += field("L", "上限 L", p.L ?? 1, def.key) + field("k", "陡度 k", p.k ?? 0.1, def.key) + field("t0", "拐点月 t₀", p.t0 ?? 12, def.key);
+    else if (type === "power") html += field("n", "指数 n", p.n ?? 1, def.key);
+    else if (type === "asymptote") html += field("L", "渐近值 L", p.L ?? 1, def.key) + field("k", "半饱和月 k", p.k ?? 6, def.key);
+    else if (type === "piecewise" || type === "step") {
+      html += field("points", "点列表 t,y（分号分隔）", p.points || "0,0;12,0.2;24,0.6;36,1;60,1", def.key, "text");
+    } else if (type === "custom") {
+      html += field("expr", "表达式（变量 t,T,A,B,C,D,E,I）", p.expr || "1", def.key, "text");
+    }
+    html += `</div>`;
+    return html;
+  }
+
+  function renderFunctionBlocks() {
+    const sc = getActive();
+    const el = document.getElementById("functionBlocks");
+    el.innerHTML = FN_DEFS.map(def => {
+      const cfg = sc.functions[def.key];
+      const note = def.defaultParams.note || cfg.params.note;
+      return `<div class="fn-block" data-fn-key="${def.key}">
+        <div class="fn-head">
+          <span><strong>${def.label}</strong> <code>${def.symbol}</code></span>
+          <label class="toggle"><input type="checkbox" data-fn="${def.key}" data-field="enabled" ${cfg.enabled ? "checked" : ""} /> 启用</label>
+        </div>
+        <div class="params ${cfg.enabled ? "open" : ""}" id="params-${def.key}">
+          ${paramFieldsHtml(def, cfg)}
+          ${note ? `<p class="hint">${note}</p>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+
+    el.querySelectorAll(".fn-type-select").forEach(sel => {
+      sel.addEventListener("change", () => {
+        getActive().functions[sel.dataset.fn].type = sel.value;
+        renderFunctionBlocks();
+        scheduleRecalc();
+      });
+    });
+    el.querySelectorAll("input[data-param]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const key = inp.dataset.fn;
+        const param = inp.dataset.param;
+        getActive().functions[key].params[param] = inp.type === "number" ? parseFloat(inp.value) : inp.value;
+        scheduleRecalc();
+      });
+    });
+    el.querySelectorAll("input[data-field='enabled']").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const key = cb.dataset.fn;
+        getActive().functions[key].enabled = cb.checked;
+        document.getElementById(`params-${key}`).classList.toggle("open", cb.checked);
+        scheduleRecalc();
+      });
+    });
+  }
+
+  function normalizeScenarioName(raw) {
+    const name = String(raw ?? "").trim();
+    return name || "未命名";
+  }
+
+  function renameScenario(scenarioId, newName) {
+    const sc = scenarios.find(s => s.id === scenarioId);
+    if (!sc) return false;
+    const name = normalizeScenarioName(newName);
+    const changed = sc.name !== name;
+    sc.name = name;
+    if (scenarioId === activeId) {
+      document.getElementById("scenarioName").value = name;
+    }
+    renderScenarioTabs();
+    renderCompare();
+    if (changed) {
+      document.getElementById("recalcStatus").textContent = `方案已重命名为「${name}」`;
+    }
+    return changed;
+  }
+
+  function applyRenameFromInput() {
+    renameScenario(activeId, document.getElementById("scenarioName").value);
+  }
+
+  function promptRenameScenario(scenarioId) {
+    const sc = scenarios.find(s => s.id === scenarioId);
+    if (!sc) return;
+    const newName = prompt("请输入新方案名称：", sc.name);
+    if (newName === null) return;
+    renameScenario(scenarioId, newName);
+  }
+
+  function startInlineRename(scenarioId) {
+    inlineRenameId = scenarioId;
+    renderScenarioTabs();
+    const input = document.querySelector(`.tab-rename-input[data-id="${scenarioId}"]`);
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }
+
+  function finishInlineRename(scenarioId, value, revertOnEmpty) {
+    inlineRenameId = null;
+    if (revertOnEmpty && !String(value ?? "").trim()) {
+      renderScenarioTabs();
+      return;
+    }
+    renameScenario(scenarioId, value);
+  }
+
+  function renderScenarioTabs() {
+    const tabs = document.getElementById("scenarioTabs");
+    tabs.innerHTML = scenarios.map(sc => {
+      if (inlineRenameId === sc.id) {
+        return `<button type="button" class="tab-renaming ${sc.id === activeId ? "active" : ""}" data-id="${sc.id}">
+          <input type="text" class="tab-rename-input" data-id="${sc.id}" value="${escapeHtml(sc.name)}" maxlength="64" />
+        </button>`;
+      }
+      return `<button type="button" class="${sc.id === activeId ? "active" : ""}" data-id="${sc.id}" title="双击重命名">${escapeHtml(sc.name)}</button>`;
+    }).join("");
+
+    tabs.querySelectorAll("button:not(.tab-renaming)").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (inlineRenameId) return;
+        activeId = btn.dataset.id;
+        syncFormFromScenario();
+        renderScenarioTabs();
+        renderFunctionBlocks();
+        recalc();
+      });
+      btn.addEventListener("dblclick", (e) => {
+        e.preventDefault();
+        startInlineRename(btn.dataset.id);
+      });
+    });
+
+    tabs.querySelectorAll(".tab-rename-input").forEach(input => {
+      input.addEventListener("click", (e) => e.stopPropagation());
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          finishInlineRename(input.dataset.id, input.value, false);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          inlineRenameId = null;
+          renderScenarioTabs();
+        }
+      });
+      input.addEventListener("blur", () => {
+        finishInlineRename(input.dataset.id, input.value, true);
+      });
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function syncFormFromScenario() {
+    const sc = getActive();
+    document.getElementById("varA").value = sc.vars.A;
+    document.getElementById("varB").value = sc.vars.B;
+    document.getElementById("varC").value = sc.vars.C;
+    document.getElementById("varD").value = sc.vars.D;
+    document.getElementById("varE").value = sc.vars.E;
+    document.getElementById("varE_slider").value = sc.vars.E;
+    document.getElementById("varI").value = sc.vars.I;
+    document.getElementById("daysPerMonth").value = sc.daysPerMonth;
+    document.getElementById("scenarioName").value = sc.name;
+    document.getElementById("scenarioColor").value = sc.color;
+    updateSensDefaults();
+  }
+
+  function readFormToScenario() {
+    const sc = getActive();
+    sc.vars.A = clampNum(document.getElementById("varA").value, 0, MAX);
+    sc.vars.B = clampNum(document.getElementById("varB").value, 0, MAX);
+    sc.vars.C = clampNum(document.getElementById("varC").value, 0, MAX);
+    sc.vars.D = clampNum(document.getElementById("varD").value, 0, MAX);
+    sc.vars.E = clampNum(document.getElementById("varE").value, 0, 1);
+    sc.vars.I = clampNum(document.getElementById("varI").value, 1, 360);
+    sc.daysPerMonth = clampNum(document.getElementById("daysPerMonth").value, 1, 31);
+    sc.color = document.getElementById("scenarioColor").value;
+  }
+
+  function clampNum(v, min, max) {
+    const n = parseFloat(v);
+    if (!Number.isFinite(n)) return min;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function scheduleRecalc() {
+    document.getElementById("recalcStatus").textContent = "计算中…";
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(recalc, DEBOUNCE_MS);
+  }
+
+  function recalc() {
+    readFormToScenario();
+    const sc = getActive();
+    const res = computeScenario(sc);
+
+    document.getElementById("outOther").textContent = formatMoney(res.sumL);
+    document.getElementById("outMine").textContent = formatMoney(res.sumN);
+    document.getElementById("outRatio").textContent = formatPct(res.otherRatio);
+    document.getElementById("outGMV").textContent = formatMoney(res.sumGMV);
+    document.getElementById("outCost").textContent = formatMoney(res.sumJ);
+    document.getElementById("outGross").textContent = formatMoney(res.sumK);
+    document.getElementById("outMineRatio").textContent = formatPct(res.mineRatio);
+    document.getElementById("outROI").textContent = Number.isFinite(res.roi) ? res.roi.toFixed(2) + "×" : "—";
+    document.getElementById("outHorizon").textContent =
+      `第 ${res.deployEnd} 月 / 共 ${res.T_end} 月`;
+    document.getElementById("recalcStatus").textContent = "已更新 " + new Date().toLocaleTimeString();
+
+    renderDetailTable(res.months);
+    renderCharts(sc, res);
+    renderCompare();
+  }
+
+  function renderDetailTable(months) {
+    document.getElementById("detailBody").innerHTML = months.map(m => `
+      <tr>
+        <td>${m.t}</td>
+        <td>${m.Ot.toFixed(3)}</td>
+        <td>${(m.deployMonth || 0).toFixed(0)}</td>
+        <td>${m.fleet.toFixed(0)}</td>
+        <td>${m.Pt.toFixed(3)}</td>
+        <td>${m.Qt.toFixed(3)}</td>
+        <td>${m.Rt.toFixed(1)}</td>
+        <td>${m.St.toFixed(4)}</td>
+        <td>${m.effRate.toFixed(4)}</td>
+        <td>${formatMoney(m.gmv)}</td>
+        <td>${formatMoney(m.varCost)}</td>
+        <td>${formatMoney(m.otherMonth)}</td>
+        <td>${formatMoney(m.mineMonth)}</td>
+      </tr>
+    `).join("");
+  }
+
+  function chartOptions(extra = {}) {
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { labels: { color: "#8b9cb3" } } },
+      scales: {
+        x: { ticks: { color: "#8b9cb3" }, grid: { color: "#2d3a4f" } },
+        y: { ticks: { color: "#8b9cb3" }, grid: { color: "#2d3a4f" } },
+      },
+      ...extra,
+    };
+  }
+
+  function renderCharts(sc, res) {
+    const labels = res.months.map(m => m.t);
+    if (chartMonthly) chartMonthly.destroy();
+    chartMonthly = new Chart(document.getElementById("chartMonthly"), {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          { label: "在运车队", data: res.months.map(m => m.fleet), borderColor: "#94a3b8", tension: 0.2, yAxisID: "y1" },
+          { label: "月 GMV", data: res.months.map(m => m.gmv), borderColor: "#3b82f6", tension: 0.2 },
+          { label: "月变动成本", data: res.months.map(m => m.varCost), borderColor: "#f59e0b", tension: 0.2 },
+          { label: "对方月收入", data: res.months.map(m => m.otherMonth), borderColor: "#f472b6", tension: 0.2 },
+          { label: "我方月收入", data: res.months.map(m => m.mineMonth), borderColor: "#34d399", tension: 0.2 },
+          {
+            label: "对方月收入/月GMV",
+            data: res.months.map(m => m.gmv > 0 ? (m.otherMonth / m.gmv) * 100 : 0),
+            borderColor: "#e879f9",
+            borderDash: [6, 3],
+            tension: 0.2,
+            yAxisID: "y2",
+            pointRadius: 0,
+          },
+        ],
+      },
+      options: chartOptions({
+        scales: {
+          x: { ticks: { color: "#8b9cb3" }, grid: { color: "#2d3a4f" } },
+          y: { ticks: { color: "#8b9cb3" }, grid: { color: "#2d3a4f" }, title: { display: true, text: "金额 / 车队", color: "#8b9cb3" } },
+          y1: { position: "right", ticks: { color: "#8b9cb3" }, grid: { drawOnChartArea: false }, title: { display: true, text: "在运车队", color: "#8b9cb3" } },
+          y2: {
+            position: "right",
+            offset: true,
+            ticks: { color: "#e879f9", callback: (v) => v + "%" },
+            grid: { drawOnChartArea: false },
+            title: { display: true, text: "对方月收入/月GMV", color: "#e879f9" },
+          },
+        },
+      }),
+    });
+
+    const chartMonths = res.T_end || sc.vars.I;
+    const tLabels = Array.from({ length: chartMonths }, (_, i) => i + 1);
+    const T = sc.vars.I;
+    const fns = sc.functions;
+    const baseVars = sc.vars;
+    const series = [
+      { key: "O", label: "O(t) 累计投放", color: "#60a5fa" },
+      { key: "P", label: "P(t)", color: "#34d399" },
+      { key: "Q", label: "Q(t)", color: "#fbbf24" },
+      { key: "R", label: "R(t)", color: "#a78bfa", scale: 100 },
+    ].map(s => ({
+      label: s.label,
+      data: tLabels.map(t => {
+        if (!fns[s.key].enabled) return s.key === "R" ? 100 : 1;
+        return evalFn(fns[s.key].type, fns[s.key].params, t, T, s.key === "R" ? "indicator" : "multiplier", baseVars);
+      }),
+      borderColor: s.color,
+      tension: 0.2,
+      yAxisID: s.key === "R" ? "y1" : "y",
+    }));
+    series.push({
+      label: "E+S 有效抽成",
+      data: tLabels.map(t => {
+        const Rt = fns.R.enabled ? evalFn(fns.R.type, fns.R.params, t, T, "indicator", baseVars) : 100;
+        const St = fns.S.enabled ? evalS(fns.S.type, fns.S.params, Rt) : 0;
+        return clampCommission(sc.vars.E + St);
+      }),
+      borderColor: "#f472b6",
+      borderDash: [4, 4],
+      tension: 0.2,
+      yAxisID: "y",
+    });
+
+    if (chartFuncs) chartFuncs.destroy();
+    chartFuncs = new Chart(document.getElementById("chartFuncs"), {
+      type: "line",
+      data: { labels: tLabels, datasets: series },
+      options: chartOptions({
+        scales: {
+          x: { ticks: { color: "#8b9cb3" }, grid: { color: "#2d3a4f" } },
+          y: { position: "left", ticks: { color: "#8b9cb3" }, grid: { color: "#2d3a4f" }, title: { display: true, text: "O/P/Q/抽成", color: "#8b9cb3" } },
+          y1: { position: "right", ticks: { color: "#8b9cb3" }, grid: { drawOnChartArea: false }, title: { display: true, text: "R(t) 分", color: "#8b9cb3" } },
+        },
+      }),
+    });
+  }
+
+  function renderCompare() {
+    const results = scenarios.map(sc => ({ sc, res: computeScenario(sc) }));
+    const best = results.reduce((a, b) => a.res.sumN >= b.res.sumN ? a : b);
+    const activeRes = results.find(r => r.sc.id === activeId)?.res;
+
+    const banner = document.getElementById("bestBanner");
+    banner.hidden = false;
+    banner.textContent = `当前对比中对我方最有利：「${best.sc.name}」— 我方收入 ${formatMoney(best.res.sumN)}（${formatPct(best.res.mineRatio)} of GMV）`;
+
+    document.getElementById("compareBody").innerHTML = results.map(({ sc, res }) => {
+      const diff = activeRes ? res.sumN - activeRes.sumN : 0;
+      const isBest = sc.id === best.sc.id;
+      return `<tr>
+        <td><input type="checkbox" class="cmp-chk" data-id="${sc.id}" checked /></td>
+        <td>${sc.name}${isBest ? ' <span class="better">★更优</span>' : ""}</td>
+        <td>${formatMoney(res.sumGMV)}</td>
+        <td>${formatMoney(res.sumJ)}</td>
+        <td>${formatMoney(res.sumK)}</td>
+        <td>${formatMoney(res.sumL)}</td>
+        <td class="${isBest ? "better" : ""}">${formatMoney(res.sumN)}</td>
+        <td>${formatPct(res.otherRatio)}</td>
+        <td>${res.deployEnd}</td>
+        <td>${res.T_end}</td>
+        <td>${formatPct(res.mineRatio)}</td>
+        <td>${sc.id === activeId ? "—" : (diff >= 0 ? "+" : "") + formatMoney(diff)}</td>
+      </tr>`;
+    }).join("");
+
+    const checked = [...document.querySelectorAll(".cmp-chk:checked")].map(c => c.dataset.id);
+    const filtered = results.filter(r => checked.includes(r.sc.id));
+
+    if (chartCompare) chartCompare.destroy();
+    chartCompare = new Chart(document.getElementById("chartCompare"), {
+      type: "bar",
+      data: {
+        labels: ["ΣGMV", "总成本", "总毛利", "对方收入", "我方收入", "对方收入/ΣGMV"],
+        datasets: filtered.flatMap(({ sc, res }) => [
+          {
+            label: sc.name,
+            data: [res.sumGMV, res.sumJ, res.sumK, res.sumL, res.sumN, null],
+            backgroundColor: sc.color + "99",
+            borderColor: sc.color,
+            borderWidth: 1,
+            yAxisID: "y",
+          },
+          {
+            label: sc.name + " 对方/ΣGMV",
+            data: [null, null, null, null, null, res.otherRatio * 100],
+            backgroundColor: sc.color + "cc",
+            borderColor: sc.color,
+            borderWidth: 2,
+            yAxisID: "y1",
+          },
+        ]),
+      },
+      options: chartOptions({
+        scales: {
+          x: { ticks: { color: "#8b9cb3" }, grid: { color: "#2d3a4f" } },
+          y: {
+            position: "left",
+            ticks: { color: "#8b9cb3" },
+            grid: { color: "#2d3a4f" },
+            title: { display: true, text: "金额", color: "#8b9cb3" },
+          },
+          y1: {
+            position: "right",
+            min: 0,
+            max: 100,
+            ticks: { color: "#8b9cb3", callback: (v) => v + "%" },
+            grid: { drawOnChartArea: false },
+            title: { display: true, text: "对方收入/ΣGMV", color: "#8b9cb3" },
+          },
+        },
+      }),
+    });
+
+    const longest = filtered.reduce((a, b) =>
+      a.res.months.length >= b.res.months.length ? a : b, filtered[0]);
+    const cumLabels = longest.res.months.map(m => m.t);
+    if (chartCumulative) chartCumulative.destroy();
+    chartCumulative = new Chart(document.getElementById("chartCumulative"), {
+      type: "line",
+      data: {
+        labels: cumLabels,
+        datasets: filtered.flatMap(({ sc, res }) => {
+          let cumGmv = 0;
+          const ratioPct = res.months.map(m => {
+            cumGmv += m.gmv;
+            return cumGmv > 0 ? (m.cumOther / cumGmv) * 100 : 0;
+          });
+          return [
+            { label: sc.name + " 我方累计", data: res.months.map(m => m.cumMine), borderColor: sc.color, tension: 0.2, yAxisID: "y" },
+            { label: sc.name + " 对方累计", data: res.months.map(m => m.cumOther), borderColor: sc.color, borderDash: [5, 5], tension: 0.2, yAxisID: "y" },
+            { label: sc.name + " 对方收入/ΣGMV", data: ratioPct, borderColor: sc.color, borderDash: [2, 2], tension: 0.2, yAxisID: "y1", pointRadius: 0 },
+          ];
+        }),
+      },
+      options: chartOptions({
+        plugins: { legend: { labels: { color: "#8b9cb3", boxWidth: 12 } } },
+        scales: {
+          x: { ticks: { color: "#8b9cb3" }, grid: { color: "#2d3a4f" } },
+          y: {
+            position: "left",
+            ticks: { color: "#8b9cb3" },
+            grid: { color: "#2d3a4f" },
+            title: { display: true, text: "累计收入", color: "#8b9cb3" },
+          },
+          y1: {
+            position: "right",
+            min: 0,
+            ticks: { color: "#8b9cb3", callback: (v) => v + "%" },
+            grid: { drawOnChartArea: false },
+            title: { display: true, text: "对方收入/ΣGMV", color: "#8b9cb3" },
+          },
+        },
+      }),
+    });
+
+    document.querySelectorAll(".cmp-chk").forEach(chk => {
+      chk.addEventListener("change", renderCompare);
+    });
+  }
+
+  function updateSensDefaults() {
+    const res = computeScenario(getActive());
+    document.getElementById("sensMin").value = 1;
+    document.getElementById("sensMax").value = res.T_end;
+    document.getElementById("sensSteps").value = Math.min(60, Math.max(5, res.T_end));
+  }
+
+  /** CSV 用纯数字字符串（无千分位、无科学计数法），便于 Excel 识别为数值 */
+  function csvNum(v, maxDecimals = 6) {
+    if (v === null || v === undefined) return "";
+    const n = typeof v === "number" ? v : Number(v);
+    if (!Number.isFinite(n)) return "";
+    if (Math.abs(n - Math.round(n)) < 1e-8 && Math.abs(n) < 1e15) {
+      return String(Math.round(n));
+    }
+    let s = n.toFixed(maxDecimals);
+    s = s.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+    return s;
+  }
+
+  function csvCell(v) {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "number") return csvNum(v);
+    const s = String(v);
+    if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    return s;
+  }
+
+  function csvRow(cells) {
+    return cells.map(csvCell).join(",") + "\r\n";
+  }
+
+  function fnTypeLabel(key, typeId) {
+    const list = key === "S" ? S_TYPES : FN_TYPES;
+    return list.find(t => t.id === typeId)?.name || typeId;
+  }
+
+  function fnParamsText(params) {
+    if (!params || typeof params !== "object") return "";
+    const copy = { ...params };
+    delete copy.note;
+    return JSON.stringify(copy);
+  }
+
+  function syncActiveScenarioFromForm() {
+    readFormToScenario();
+    const sc = getActive();
+    sc.name = normalizeScenarioName(document.getElementById("scenarioName").value);
+    document.getElementById("scenarioName").value = sc.name;
+  }
+
+  function getCalcProcessRows() {
+    return [
+      ["1", "累计投放", "O(t) 为 0→1 的累计投放比例；O(0)=0"],
+      ["2", "当月新增投放", "新增_t = A × max(O(t) − O(t−1), 0)"],
+      ["3", "单车生命周期", "每批车自投放月起运营 I 个月（默认 60）"],
+      ["4", "在运车队", "在运_t = Σ 新增_s（s≤t 且 t≤s+I−1）"],
+      ["5", "车队总运营时长", "T_end = 末批投放月 + I − 1"],
+      ["6", "当月日营收/成本", "日营收_t = C×P(t)；日成本_t = B×Q(t)"],
+      ["7", "当月 GMV", "GMV_t = 日营收_t × 天数 × 在运_t"],
+      ["8", "有效抽成", "有效抽成_t = clamp(E + S(R(t)), 0, 1)"],
+      ["9", "对方/我方月收入", "同 v1.2，按在运车队规模计入"],
+      ["10", "汇总", "ΣGMV = Σ_{t=1..T_end} GMV_t（非仅前 I 月）"],
+      ["11", "成本共担", "双方各承担 ΣJ 的 50%"],
+    ];
+  }
+
+  function appendCsvSection(lines, title, headerRow, dataRows) {
+    lines.push(csvRow(["【" + title + ""]));
+    lines.push(csvRow(headerRow));
+    dataRows.forEach(row => lines.push(csvRow(row)));
+    lines.push("\r\n");
+  }
+
+  function buildScenarioCsvBlocks(sc, res) {
+    const lines = [];
+    const { A, B, C, D, E, I } = sc.vars;
+    const days = sc.daysPerMonth;
+
+    lines.push(csvRow(["—— 方案：" + sc.name + " ——"]));
+    lines.push("\r\n");
+
+    appendCsvSection(lines, "元信息", ["字段", "值"], [
+      ["方案名称", sc.name],
+      ["方案 ID", sc.id],
+      ["每月运营天数", days],
+      ["单车运营生命周期 I（月）", I],
+      ["末批投放月", res.deployEnd],
+      ["车队总运营月 T_end", res.T_end],
+    ]);
+
+    appendCsvSection(lines, "基础变量（计算数据）", ["符号", "含义", "值"], [
+      ["A", "车队总数量（辆）", A],
+      ["B", "单车单日运营成本基线（元）", B],
+      ["C", "单车单日营收基线（元）", C],
+      ["D", "固定成本 研发+硬件（元）", D],
+      ["E (F)", "对方 GMV 抽成基线", E],
+      ["I", "单车运营生命周期（月）", I],
+      ["daysPerMonth", "每月运营天数", days],
+      ["deployEnd", "末批投放月", res.deployEnd],
+      ["T_end", "车队总运营月数", res.T_end],
+    ]);
+
+    const fnRows = FN_DEFS.map(def => {
+      const cfg = sc.functions[def.key];
+      return [
+        def.symbol,
+        def.label,
+        cfg.enabled ? "是" : "否",
+        fnTypeLabel(def.key, cfg.type),
+        fnParamsText(cfg.params),
+      ];
+    });
+    appendCsvSection(lines, "函数配置（计算数据）", ["函数", "说明", "启用", "类型", "参数"], fnRows);
+
+    appendCsvSection(lines, "计算过程", ["步骤", "项目", "公式/说明"], getCalcProcessRows());
+
+    appendCsvSection(lines, "计算结果", ["指标", "数值", "备注"], [
+      ["ΣGMV 总营收（元）", res.sumGMV, ""],
+      ["ΣJ 总成本（元）", res.sumJ, "含固定成本 D"],
+      ["ΣK 总毛利（元）", res.sumK, "ΣGMV − ΣJ"],
+      ["ΣL 对方收入（元）", res.sumL, ""],
+      ["ΣN 我方收入（元）", res.sumN, ""],
+      ["对方收入 / ΣGMV", res.otherRatio, "比例 0–1"],
+      ["我方收入 / ΣGMV", res.mineRatio, "比例 0–1"],
+      ["我方 ROI（ΣN / D）", Number.isFinite(res.roi) ? res.roi : "", "倍数"],
+    ]);
+
+    const monthHeader = [
+      "月 t", "O(t)累计投放", "当月新增投放", "P(t)", "Q(t)", "R(t)", "S(R)", "E+S 有效抽成",
+      "在运车队数", "日营收（元）", "日成本（元）", "月 GMV（元）", "月变动成本（元）", "月毛利（元）",
+      "对方月收入（元）", "我方月收入（元）", "对方累计收入（元）", "我方累计收入（元）",
+    ];
+    const monthRows = res.months.map(m => [
+      m.t, m.Ot, m.deployMonth || 0, m.Pt, m.Qt, m.Rt, m.St, m.effRate,
+      m.fleet, m.dailyRev, m.dailyCost, m.gmv, m.varCost, m.grossMonth,
+      m.otherMonth, m.mineMonth, m.cumOther, m.cumMine,
+    ]);
+    appendCsvSection(lines, "月度计算明细（计算过程数据）", monthHeader, monthRows);
+
+    return lines.join("");
+  }
+
+  function buildCompareSummaryCsv() {
+    const lines = [];
+    const header = ["方案名称", "ΣGMV", "ΣJ", "ΣK", "ΣL 对方", "ΣN 我方", "末批投放月", "总运营月", "对方/GMV", "我方/GMV", "我方 ROI"];
+    const rows = scenarios.map(sc => {
+      const r = computeScenario(sc);
+      return [
+        sc.name, r.sumGMV, r.sumJ, r.sumK, r.sumL, r.sumN,
+        r.deployEnd, r.T_end, r.otherRatio, r.mineRatio, Number.isFinite(r.roi) ? r.roi : "",
+      ];
+    });
+    appendCsvSection(lines, "多方案结果对比", header, rows);
+    return lines.join("");
+  }
+
+  function downloadTextFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function exportCalcDataCsv() {
+    syncActiveScenarioFromForm();
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    let csv = "\uFEFFsep=,\r\n";
+    csv += csvRow(["网约车车队分润模型 — 计算数据导出"]);
+    csv += csvRow(["应用版本", "v" + APP_VERSION]);
+    csv += csvRow(["导出时间", new Date().toLocaleString("zh-CN")]);
+    csv += csvRow(["方案数量", scenarios.length]);
+    csv += "\r\n";
+
+    scenarios.forEach(sc => {
+      csv += buildScenarioCsvBlocks(sc, computeScenario(sc));
+    });
+
+    csv += buildCompareSummaryCsv();
+
+    const activeName = getActive().name.replace(/[\\/:*?"<>|]/g, "_");
+    downloadTextFile(
+      csv,
+      `fleet-profit-calc-v${APP_VERSION}-${activeName}-all-${stamp}.csv`,
+      "text/csv;charset=utf-8"
+    );
+    document.getElementById("recalcStatus").textContent =
+      `已导出 CSV（${scenarios.length} 个方案） ` + new Date().toLocaleTimeString();
+  }
+
+  function runSensitivity() {
+    syncActiveScenarioFromForm();
+    const sc = getActive();
+    const res = computeScenario(sc);
+    const minT = clampNum(document.getElementById("sensMin").value, 1, res.T_end);
+    const maxT = clampNum(document.getElementById("sensMax").value, minT, res.T_end);
+    const steps = clampNum(document.getElementById("sensSteps").value, 5, 200);
+    document.getElementById("sensMin").value = minT;
+    document.getElementById("sensMax").value = maxT;
+
+    const labels = [];
+    const cumOtherData = [];
+    const benchmark15Data = [];
+    const ratioPctData = [];
+    const ref15Pct = [];
+
+    const D = sc.vars.D;
+
+    for (let i = 0; i < steps; i++) {
+      const t = steps === 1 ? minT : Math.round(minT + ((maxT - minT) * i) / (steps - 1));
+      const m = res.months.find(row => row.t === t);
+      if (!m) continue;
+
+      let cumGmv = 0;
+      for (const row of res.months) {
+        if (row.t <= t) cumGmv += row.gmv;
+      }
+      const cumOther = m.cumOther;
+      const netBase = cumGmv - D; // 累计GMV − 固定成本
+      const ratio = netBase > 0 ? cumOther / netBase : 0;
+      const bench15 = 0.15 * netBase;
+
+      labels.push(String(t));
+      cumOtherData.push(cumOther);
+      benchmark15Data.push(bench15);
+      ratioPctData.push(ratio * 100);
+      ref15Pct.push(15);
+    }
+
+    if (chartSens) chartSens.destroy();
+    chartSens = new Chart(document.getElementById("chartSens"), {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          { label: "对方累计收入（元）", data: cumOtherData, borderColor: "#f472b6", tension: 0.2, yAxisID: "y" },
+          { label: "15%×(累计GMV−固定成本)（元）", data: benchmark15Data, borderColor: "#f59e0b", borderDash: [5, 5], tension: 0.2, yAxisID: "y" },
+          { label: "对方累计收入/(累计GMV−固定成本)", data: ratioPctData, borderColor: "#a78bfa", tension: 0.2, yAxisID: "y1", pointRadius: 2 },
+          { label: "15% 参考线", data: ref15Pct, borderColor: "#94a3b8", borderDash: [3, 3], tension: 0, yAxisID: "y1", pointRadius: 0 },
+        ],
+      },
+      options: chartOptions({
+        plugins: {
+          title: {
+            display: true,
+            text: `按月份 t 敏感性（${sc.name}，t=${minT}…${maxT}）`,
+            color: "#8b9cb3",
+          },
+        },
+        scales: {
+          x: { title: { display: true, text: "月份 t", color: "#8b9cb3" }, ticks: { color: "#8b9cb3" }, grid: { color: "#2d3a4f" } },
+          y: {
+            position: "left",
+            ticks: { color: "#8b9cb3" },
+            grid: { color: "#2d3a4f" },
+            title: { display: true, text: "累计金额（元）", color: "#8b9cb3" },
+          },
+          y1: {
+            position: "right",
+            ticks: { color: "#8b9cb3", callback: (v) => v + "%" },
+            grid: { drawOnChartArea: false },
+            title: { display: true, text: "累计占比", color: "#8b9cb3" },
+          },
+        },
+      }),
+    });
+  }
+
+  function bindGlobal() {
+    ["varA", "varB", "varC", "varD", "varE", "varI", "daysPerMonth", "scenarioColor"].forEach(id => {
+      document.getElementById(id).addEventListener("input", scheduleRecalc);
+    });
+    const scenarioNameEl = document.getElementById("scenarioName");
+    scenarioNameEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        applyRenameFromInput();
+      }
+    });
+    scenarioNameEl.addEventListener("blur", applyRenameFromInput);
+    document.getElementById("btnApplyRename").addEventListener("click", applyRenameFromInput);
+    const eInp = document.getElementById("varE");
+    const eSl = document.getElementById("varE_slider");
+    eSl.addEventListener("input", () => { eInp.value = eSl.value; scheduleRecalc(); });
+    eInp.addEventListener("input", () => { eSl.value = eInp.value; scheduleRecalc(); });
+
+    document.getElementById("btnRecalc").addEventListener("click", recalc);
+    document.getElementById("btnAddScenario").addEventListener("click", () => {
+      const n = defaultScenario(`方案 ${scenarios.length + 1}`, ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"][scenarios.length % 6]);
+      scenarios.push(n);
+      activeId = n.id;
+      renderScenarioTabs();
+      syncFormFromScenario();
+      renderFunctionBlocks();
+      recalc();
+    });
+    document.getElementById("btnDupScenario").addEventListener("click", () => {
+      const copy = JSON.parse(JSON.stringify(getActive()));
+      copy.id = crypto.randomUUID();
+      copy.name = copy.name + " (副本)";
+      scenarios.push(copy);
+      activeId = copy.id;
+      renderScenarioTabs();
+      syncFormFromScenario();
+      renderFunctionBlocks();
+      recalc();
+    });
+    document.getElementById("btnRenameScenario").addEventListener("click", () => {
+      promptRenameScenario(activeId);
+    });
+    document.getElementById("btnDelScenario").addEventListener("click", () => {
+      if (scenarios.length <= 1) { alert("至少保留一个方案"); return; }
+      if (!confirm("删除当前方案？")) return;
+      scenarios = scenarios.filter(s => s.id !== activeId);
+      activeId = scenarios[0].id;
+      renderScenarioTabs();
+      syncFormFromScenario();
+      renderFunctionBlocks();
+      recalc();
+    });
+    document.getElementById("btnExport").addEventListener("click", () => {
+      syncActiveScenarioFromForm();
+      const blob = new Blob([JSON.stringify({ appVersion: APP_VERSION, scenarios, activeId }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `fleet-profit-scenarios-v${APP_VERSION}.json`;
+      a.click();
+    });
+    document.getElementById("btnExportCsv").addEventListener("click", exportCalcDataCsv);
+    document.getElementById("btnImport").addEventListener("click", () => document.getElementById("fileImport").click());
+    document.getElementById("fileImport").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (data.scenarios?.length) {
+            scenarios = data.scenarios;
+            activeId = data.activeId && scenarios.find(s => s.id === data.activeId) ? data.activeId : scenarios[0].id;
+            renderScenarioTabs();
+            syncFormFromScenario();
+            renderFunctionBlocks();
+            recalc();
+          }
+        } catch { alert("JSON 解析失败"); }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+    document.getElementById("btnReset").addEventListener("click", () => {
+      if (!confirm("恢复为默认双方案？")) return;
+      scenarios = defaultScenarios();
+      activeId = scenarios[0].id;
+      renderScenarioTabs();
+      syncFormFromScenario();
+      renderFunctionBlocks();
+      recalc();
+    });
+    document.getElementById("btnSensRun").addEventListener("click", runSensitivity);
+  }
+
+  renderScenarioTabs();
+  syncFormFromScenario();
+  renderFunctionBlocks();
+  bindGlobal();
+  recalc();
+})();
+  </script>
+</body>
+</html>
